@@ -11,11 +11,13 @@ namespace Xenoxy
         // name <-> TypeDef
         std::unordered_map<std::string, TypeDef*> types;
 
+        
         public:
+        ~TypeManager();
         TypeDef* AddTypeDef(TypeDef type);
         TypeDef* GetTypeDef(std::string name);
-        ObjectInst CreateObjectOfType(std::string name, ObjectFlags flags);
-        ObjectInst CreateArrayOfType(std::string name, ObjectFlags flags, std::int64_t count);
+        ObjectInst* CreateObjectOfType(std::string name, ObjectFlags flags);
+        ObjectInst* CreateArrayOfType(std::string name, ObjectFlags flags, std::int64_t count);
     };
 }
 

@@ -24,6 +24,7 @@ namespace Xenoxy {
         std::int64_t m_tokenIdx = 0;
         std::vector<Token>& m_tokens;
         std::stack<Node*> m_parent;
+        Node* programRoot = nullptr;
         Token Peek(std::int64_t offset=0);
         void Consume(std::int64_t count=1);
         void ExpectAndConsume(TokenType type);
@@ -45,6 +46,7 @@ namespace Xenoxy {
         Node* ParseExpression(ParserRange pr, float minBp=0.0);
         public:
         Parser(std::vector<Token>& tokens) : m_tokens(tokens) {};
+        ~Parser();
         Node* Parse();
     };
 }

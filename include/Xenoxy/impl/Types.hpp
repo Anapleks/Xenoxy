@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <cstdint>
 #include <iostream>
+#include <variant>
 
 namespace Xenoxy {
     enum class TypeType
@@ -15,6 +16,8 @@ namespace Xenoxy {
         Primitive,
         // user defined classes
         Composite,
+        // contains an array of given type
+        Array,
     };
 
     std::ostream& operator<<(std::ostream& os, const TypeType& type);
@@ -27,7 +30,8 @@ namespace Xenoxy {
         // mapped recursively, ie field.field is accessible
         std::unordered_map<std::string, std::int64_t> offsets;
 
-        // "" does not have typedef
+        // "" does not have typedef (unless type == TypeType::Array, then
+        // it holds the type of which the array is made)
         // Stores the types of the different fields (if this type has any)
         // mapped recursively, ie field.field is accessible
         std::unordered_map<std::string, TypeDef*> types;
@@ -63,6 +67,8 @@ namespace Xenoxy {
         bool operator!=(const TypeDef& other);
 
         void DebugPrint();
+
+        static TypeDef MakeArray(TypeDef* type);
     };
 
     struct ObjectFlags
@@ -90,8 +96,7 @@ namespace Xenoxy {
         // Flags for this object (modification, lifetime)
         ObjectFlags flags;
 
-        // for arrays != -1
-        // for typical object instances (not arrays) == -1
+        // how long array is (DO NOT USE FOR NON-ARRAYS)
         std::int64_t count;
 
         // pointer to the data directly
@@ -100,6 +105,7 @@ namespace Xenoxy {
         public:
         bool assignable = true;
         ObjectInst() = delete;
+        ObjectInst(const ObjectInst& other);
         ObjectInst(TypeDef* type, ObjectFlags flags, std::int64_t count=-1, bool owning = true);
         ~ObjectInst();
 
@@ -109,7 +115,7 @@ namespace Xenoxy {
 
         // returns an ObjectInst object for the given index in an array,
         // throws error when attempting to index an ObjectInst that is not an array
-        ObjectInst operator[](std::int64_t index) const;
+        ObjectInst& GetArrayIdx(std::int64_t index) const;
 
         // returns pointer to this object's data field
         // to be run on ObjectInst objects for fields
@@ -118,9 +124,9 @@ namespace Xenoxy {
         std::int64_t Size() const;
 
         TypeDef* GetType() const;
-        void SetType(TypeDef* type);
+        // void SetType(TypeDef* type);
 
-        ObjectInst Cast(TypeDef* type);
+        // ObjectInst Cast(TypeDef* type);
 
         ObjectInst operator+(ObjectInst& other);
         ObjectInst operator-(ObjectInst& other);
@@ -139,21 +145,28 @@ namespace Xenoxy {
         ObjectInst& operator=(const ObjectInst& other);
 
         // returns true when types match
-        bool TypeCheck(std::string typeName) const;
+        // bool TypeCheck(std::string typeName) const;
     };
 
     std::ostream& operator<<(std::ostream& os, const ObjectInst& inst);
 
     struct ObjectHolder
     {
-        ObjectInst* obj;
+        ObjectInst* obj = nullptr;
+        ~ObjectHolder();
     };
     
     struct VariableSignature
     {
+        // name of object
         std::string name;
+        // type of object, can be array ([])
         std::string type;
+        // type of underlying object, cannot be array
+        std::string rawType;
+        // object flags
         ObjectFlags flags{false, false, false, false};
+        // marks if the object made will be an array
         bool isArray = false;
     };
 

@@ -5,6 +5,17 @@
 
 namespace Xenoxy
 {
+    ExecutionObject::ExecutionObject(ExecutionObject&& other)
+    : obj(other.obj), isTemp(other.isTemp)
+    {
+        other.obj = nullptr;
+    }
+
+    ExecutionObject::~ExecutionObject()
+    {
+        if(this->isTemp) { delete this->obj; }
+    }
+
     void Interpreter::PopStacks()
     {
         if(this->nodeFrameStack.top().popSID)
@@ -33,13 +44,14 @@ namespace Xenoxy
                 && this->executionStack.top().filled != this->executionStack.top().stackIdxs.size()));
     }
 
-    void Interpreter::AddResult(ObjectInst val)
+    void Interpreter::AddResult(ObjectInst* val, bool isTemp)
     {
         for(size_t i = 0; i < this->executionStack.top().stackIdxs.size(); i++)
         {
             if(this->executionStack.top().stackIdxs[i] == this->nodeFrameStack.size())
             {
-                this->executionStack.top().results.push_back(val);
+                this->executionStack.top().results.push_back(ExecutionObject{val, false});
+                this->executionStack.top().results[this->executionStack.top().filled].isTemp = isTemp;
                 this->executionStack.top().filled++;
                 break;
             }
@@ -91,7 +103,7 @@ namespace Xenoxy
         std::int64_t sid = this->stateMgr->CreateScope(ref);
         this->scopeStack.push(Scope{sid, rootFunc});
         this->nodeFrameStack.push(NodeFrame{rootFunc->scopeEAST, 0, -1ULL, true, false});
-        ObjectInst lastReturn = this->typeMgr->CreateObjectOfType(rootFunc->signature.type, rootFunc->signature.flags);
+        ObjectInst* lastReturn = this->typeMgr->CreateObjectOfType(rootFunc->signature.type, rootFunc->signature.flags);
         bool returning = false;
 
         // execute until out of all possible scopes/statements/expression
@@ -119,25 +131,25 @@ namespace Xenoxy
             // std::cout<<*this->stateMgr<<std::endl;
             if(rootNode->subNodes[idx]->type == NodeType::Expr_IntLiteral)
             {
-                ObjectInst inst = this->typeMgr->CreateObjectOfType(
+                ObjectInst* inst = this->typeMgr->CreateObjectOfType(
                     integerTypeName,
                     ObjectFlags{false, false, false, false}
                 );
-                *(std::int64_t*)inst.Get() = std::get<std::int64_t>(rootNode->subNodes[idx]->data);
-                inst.assignable = false;
+                *(std::int64_t*)inst->Get() = std::get<std::int64_t>(rootNode->subNodes[idx]->data);
+                inst->assignable = false;
 
-                this->AddResult(inst);
+                this->AddResult(inst, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_FloatLiteral)
             {
-                ObjectInst inst = this->typeMgr->CreateObjectOfType(
+                ObjectInst* inst = this->typeMgr->CreateObjectOfType(
                     floatingPointTypeName,
                     ObjectFlags{false, false, false, false}
                 );
-                *(double*)inst.Get() = std::get<double>(rootNode->subNodes[idx]->data);
-                inst.assignable = false;
+                *(double*)inst->Get() = std::get<double>(rootNode->subNodes[idx]->data);
+                inst->assignable = false;
 
-                this->AddResult(inst);
+                this->AddResult(inst, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Array)
             {
@@ -146,27 +158,42 @@ namespace Xenoxy
                     this->CreateExecutionRequest(rootNode->subNodes[idx]->subNodes.size());
                     continue;
                 }
-                ObjectInst inst = this->typeMgr->CreateArrayOfType(
-                    this->executionStack.top().results[0].GetType()->name,
+
+                if(this->executionStack.top().results.size() == 0)
+                {
+                    throw std::runtime_error("Empty results");
+                }
+                TypeDef* VSTD = this->typeMgr->GetTypeDef(this->executionStack.top().results[0].obj->GetType()->name);
+                try
+                {
+                    TypeDef arrType = TypeDef::MakeArray(VSTD);
+                    this->typeMgr->AddTypeDef(arrType);
+                    VSTD = this->typeMgr->GetTypeDef(arrType.name);
+                }
+                catch(const std::runtime_error& e)
+                {
+                    VSTD = this->typeMgr->GetTypeDef(VSTD->name + "[]");
+                }
+
+                ObjectInst* inst = this->typeMgr->CreateArrayOfType(
+                    VSTD->name,
                     ObjectFlags{false, false, false, false},
                     rootNode->subNodes[idx]->subNodes.size()
                 );
-
                 for(size_t i = 0; i < this->executionStack.top().results.size(); i++)
                 {
-                    inst[i] = this->executionStack.top().results[i];
+                    inst->GetArrayIdx(i) = *this->executionStack.top().results[i].obj;
                 }
-                
                 this->executionStack.pop();
-                inst.assignable = false;
+                inst->assignable = false;
 
-                this->AddResult(inst);
+                this->AddResult(inst, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_ObjAccess)
             {
                 ObjectRef& OR = std::get<ObjectRef>(rootNode->subNodes[idx]->data);
                 ObjectHolder* obj = this->stateMgr->GetVariable(this->scopeStack.top().scopeID, OR);
-                this->AddResult(ObjectInst(*obj->obj));
+                this->AddResult(obj->obj, false);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Add)
             {
@@ -175,10 +202,10 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst res = this->executionStack.top().results[0] + this->executionStack.top().results[1];
-                res.assignable = false;
+                ObjectInst* res = new ObjectInst(*this->executionStack.top().results[0].obj + *this->executionStack.top().results[1].obj);
+                res->assignable = false;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Sub)
             {
@@ -187,10 +214,10 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst res = this->executionStack.top().results[0] - this->executionStack.top().results[1];
-                res.assignable = false;
+                ObjectInst* res = new ObjectInst(*this->executionStack.top().results[0].obj - *this->executionStack.top().results[1].obj);
+                res->assignable = false;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Mult)
             {
@@ -199,10 +226,10 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst res = this->executionStack.top().results[0] * this->executionStack.top().results[1];
-                res.assignable = false;
+                ObjectInst* res = new ObjectInst(*this->executionStack.top().results[0].obj * *this->executionStack.top().results[1].obj);
+                res->assignable = false;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Mod)
             {
@@ -211,10 +238,10 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst res = this->executionStack.top().results[0] % this->executionStack.top().results[1];
-                res.assignable = false;
+                ObjectInst* res = new ObjectInst(*this->executionStack.top().results[0].obj % *this->executionStack.top().results[1].obj);
+                res->assignable = false;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Div)
             {
@@ -223,89 +250,89 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst res = this->executionStack.top().results[0] / this->executionStack.top().results[1];
-                res.assignable = false;
+                ObjectInst* res = new ObjectInst(*this->executionStack.top().results[0].obj / *this->executionStack.top().results[1].obj);
+                res->assignable = false;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, true);
             }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_EqTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] == this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_NeqTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] != this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_GeqTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] >= this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_LeqTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] <= this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_GtTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] > this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Expr_LtTest)
-            {
-                if(this->ExecutionStackTest())
-                {
-                    this->CreateExecutionRequest(2);
-                    continue;
-                }
-                ObjectInst temp = this->executionStack.top().results[0] < this->executionStack.top().results[1];
-                ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-                res.assignable = false;
-                this->executionStack.pop();
-                this->AddResult(res);
-            }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_EqTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] == this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_NeqTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] != this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_GeqTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] >= this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_LeqTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] <= this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_GtTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] > this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_LtTest)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(2);
+            //         continue;
+            //     }
+            //     ObjectInst temp = this->executionStack.top().results[0] < this->executionStack.top().results[1];
+            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
+            //     res.assignable = false;
+            //     this->executionStack.pop();
+            //     this->AddResult(res);
+            // }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Index)
             {
                 if(this->ExecutionStackTest())
@@ -313,11 +340,11 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                ObjectInst temp = this->executionStack.top().results[0];
-                ObjectInst res = temp[*(std::int64_t*)this->executionStack.top().results[1].Get()];
-                res.assignable = false;
+                ObjectInst* temp = this->executionStack.top().results[0].obj;
+                ObjectInst* res = &temp->GetArrayIdx(*(std::int64_t*)this->executionStack.top().results[1].obj->Get());
+                res->assignable = true;
                 this->executionStack.pop();
-                this->AddResult(res);
+                this->AddResult(res, false);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Assign)
             {
@@ -326,8 +353,8 @@ namespace Xenoxy
                     this->CreateExecutionRequest(2);
                     continue;
                 }
-                if(this->executionStack.top().results[0].assignable = false) { throw std::runtime_error("Invalid assignment"); }
-                this->executionStack.top().results[0] = this->executionStack.top().results[1];
+                if(this->executionStack.top().results[0].obj->assignable = false) { throw std::runtime_error("Invalid assignment"); }
+                *this->executionStack.top().results[0].obj = *this->executionStack.top().results[1].obj;
                 this->executionStack.pop();
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_FuncCall)
@@ -338,7 +365,7 @@ namespace Xenoxy
                     returning = false;
                     this->nodeFrameStack.top().idx++;
                     this->executionStack.pop();
-                    this->AddResult(lastReturn);
+                    this->AddResult(lastReturn, true);
                     continue;
                 }
 
@@ -372,7 +399,7 @@ namespace Xenoxy
                     VariableSignature VS = calledFunction->signature.parameters[i];
                     ObjectHolder* obj = this->stateMgr->CreateVariable(SID, VS);
                     obj->obj = new ObjectInst(this->typeMgr->GetTypeDef(VS.type), VS.flags);
-                    *obj->obj = this->executionStack.top().results[i];
+                    *obj->obj = *this->executionStack.top().results[i].obj;
                 }
 
                 this->executionStack.pop();
@@ -387,8 +414,25 @@ namespace Xenoxy
                 }
                 VariableSignature VS = std::get<VariableSignature>(rootNode->subNodes[idx]->identifier);
                 ObjectHolder* obj = this->stateMgr->CreateVariable(this->scopeStack.top().scopeID, VS);
-                obj->obj = new ObjectInst(this->typeMgr->GetTypeDef(VS.type), VS.flags, VS.isArray ? 0 : -1);
-                *obj->obj = this->executionStack.top().results[0];
+
+                TypeDef* VSTD = this->typeMgr->GetTypeDef(VS.rawType);
+                if(VS.isArray)
+                {
+                    while(VSTD->name != VS.type)
+                    try
+                    {
+                        TypeDef arrType = TypeDef::MakeArray(VSTD);
+                        this->typeMgr->AddTypeDef(arrType);
+                        VSTD = this->typeMgr->GetTypeDef(arrType.name);
+                    }
+                    catch(const std::runtime_error& e)
+                    {
+                        VSTD = this->typeMgr->GetTypeDef(VSTD->name + "[]");
+                    }
+                    
+                }
+                obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
+                *obj->obj = *this->executionStack.top().results[0].obj;
                 this->executionStack.pop();
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Stmt_Assignment)
@@ -400,7 +444,7 @@ namespace Xenoxy
                 }
                 ObjectRef OR = std::get<ObjectRef>(rootNode->subNodes[idx]->identifier);
                 ObjectHolder* obj = this->stateMgr->GetVariable(this->scopeStack.top().scopeID, OR);
-                *obj->obj = this->executionStack.top().results[0];
+                *obj->obj = *this->executionStack.top().results[0].obj;
                 this->executionStack.pop();
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Stmt_If)
@@ -410,7 +454,7 @@ namespace Xenoxy
                     this->CreateExecutionRequest(1);
                     continue;
                 }
-                if(*(bool*)this->executionStack.top().results[0].Get())
+                if(*(bool*)this->executionStack.top().results[0].obj->Get())
                 {
                     this->nodeFrameStack.top().idx++;
                     this->nodeFrameStack.push(NodeFrame{
@@ -433,7 +477,7 @@ namespace Xenoxy
                     this->CreateExecutionRequest(1);
                     continue;
                 }
-                if(!*(bool*)this->executionStack.top().results[0].Get())
+                if(!*(bool*)this->executionStack.top().results[0].obj->Get())
                 {
                     this->nodeFrameStack.top().idx++;
                     this->nodeFrameStack.push(NodeFrame{
@@ -456,7 +500,7 @@ namespace Xenoxy
                     this->CreateExecutionRequest(1);
                     continue;
                 }
-                if(*(bool*)this->executionStack.top().results[0].Get())
+                if(*(bool*)this->executionStack.top().results[0].obj->Get())
                 {
                     this->nodeFrameStack.push(NodeFrame{
                         rootNode->subNodes[idx],
@@ -478,7 +522,7 @@ namespace Xenoxy
                     this->CreateExecutionRequest(1);
                     continue;
                 }
-                if(!*(bool*)this->executionStack.top().results[0].Get())
+                if(!*(bool*)this->executionStack.top().results[0].obj->Get())
                 {
                     this->nodeFrameStack.push(NodeFrame{
                         rootNode->subNodes[idx],
@@ -501,8 +545,9 @@ namespace Xenoxy
                     continue;
                 }
                 std::string returnType = this->scopeStack.top().function->signature.type;
-                lastReturn.SetType(this->typeMgr->GetTypeDef(returnType));
-                lastReturn = this->executionStack.top().results[0];
+                // lastReturn.SetType(this->typeMgr->GetTypeDef(returnType));
+                delete lastReturn;
+                lastReturn = new ObjectInst(*this->executionStack.top().results[0].obj);
                 this->ForcePopStacks();
                 returning = true;
                 continue;
@@ -514,6 +559,9 @@ namespace Xenoxy
             }
             this->nodeFrameStack.top().idx++;
         }
-        return lastReturn;
+
+        ObjectInst ret = ObjectInst(*lastReturn);
+        delete lastReturn;
+        return ret;
     }
 }

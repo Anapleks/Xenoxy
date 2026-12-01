@@ -55,7 +55,7 @@ namespace Xenoxy {
             {
                 throw ParserError("List not closed");
             }
-            if(this->m_tokens[currIdx].type == sep)
+            if(this->m_tokens[currIdx].type == sep && openParen == 1)
             {
                 res.push_back(ParserRange{currIdx});
             }
@@ -109,15 +109,17 @@ namespace Xenoxy {
             else
             {
                 VS.type = std::get<std::string>(type.data);
+                VS.rawType = std::get<std::string>(type.data);
                 this->Consume();
                 break;
             }
             this->Consume();
             type = this->Peek(0);
         }
-        if(this->Peek().type == TokenType::LSquare)
+        while(this->Peek().type == TokenType::LSquare)
         {
             VS.isArray = true;
+            VS.type += "[]";
             this->ExpectAndConsume(TokenType::LSquare);
             this->ExpectAndConsume(TokenType::RSquare);
         }
@@ -298,15 +300,18 @@ namespace Xenoxy {
 
     Node* Parser::ParseArray(Node* arrayParent)
     {
-        for(auto range : this->findListRanges())
+        std::vector<ParserRange> ranges = this->findListRanges();
+        this->ExpectAndConsume(TokenType::LSquare);
+        for(auto range : ranges)
         {
-            if(this->Peek().type==TokenType::LSquare) { this->Consume(); }
+            // if(this->Peek().type==TokenType::LSquare) { this->Consume(); }
             arrayParent->subNodes.push_back(this->ParseExpression(range));
             if(this->Peek().type == TokenType::Comma)
             {
                 this->Consume();
             }
         }
+        // this->ExpectAndConsume(TokenType::RSquare);
         return arrayParent;
     }
 
@@ -405,6 +410,7 @@ namespace Xenoxy {
     Node* Parser::Parse()
     {
         Node* programRoot = new Node();
+        this->programRoot = programRoot;
         this->m_parent.push(programRoot);
         while(this->HasTokens())
         {
@@ -520,5 +526,10 @@ namespace Xenoxy {
             this->Consume();
         }
         return programRoot;
+    }
+
+    Parser::~Parser()
+    {
+        delete this->programRoot;
     }
 }

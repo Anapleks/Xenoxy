@@ -23,21 +23,21 @@ int main() {
     Xenoxy::TypeDef* type3Ptr2 = typeMgr.GetTypeDef("class2");
     type3Ptr2->DebugPrint();
  
-    Xenoxy::ObjectInst object = typeMgr.CreateObjectOfType("class2", Xenoxy::ObjectFlags{false, false, false, false});
+    Xenoxy::ObjectInst* object = typeMgr.CreateObjectOfType("class2", Xenoxy::ObjectFlags{false, false, false, false});
     
     std::cout<<"Test recursive mapping"<<std::endl;
-    *(std::int64_t*)object["test4"]["test"].Get() = 15;
-    std::cout<<"Value 1: "<<*(std::int64_t*)object["test4"]["test"].Get()<<std::flush;
-    std::cout<<"Value 2: "<<*(std::int64_t*)object["test4.test"].Get()<<std::endl;
+    *(std::int64_t*)(*object)["test4"]["test"].Get() = 15;
+    std::cout<<"Value 1: "<<*(std::int64_t*)(*object)["test4"]["test"].Get()<<std::flush;
+    std::cout<<"Value 2: "<<*(std::int64_t*)(*object)["test4.test"].Get()<<std::endl;
 
     std::cout<<"Test no-overlap"<<std::endl;
-    *(std::int64_t*)object["test4"]["test2"].Get() = 30;
-    *(std::int64_t*)object["test3"]["test2"].Get() = 45;
-    *(std::int64_t*)object["test5"].Get() = 60;
-    std::cout<<"Value 1: "<<*(std::int64_t*)object["test4"]["test"].Get()<<std::endl;
-    std::cout<<"Value 2: "<<*(std::int64_t*)object["test4"]["test2"].Get()<<std::endl;
-    std::cout<<"Value 3: "<<*(std::int64_t*)object["test3"]["test2"].Get()<<std::endl;
-    std::cout<<"Value 4: "<<*(std::int64_t*)object["test5"].Get()<<std::endl;
+    *(std::int64_t*)(*object)["test4"]["test2"].Get() = 30;
+    *(std::int64_t*)(*object)["test3"]["test2"].Get() = 45;
+    *(std::int64_t*)(*object)["test5"].Get() = 60;
+    std::cout<<"Value 1: "<<*(std::int64_t*)(*object)["test4"]["test"].Get()<<std::endl;
+    std::cout<<"Value 2: "<<*(std::int64_t*)(*object)["test4"]["test2"].Get()<<std::endl;
+    std::cout<<"Value 3: "<<*(std::int64_t*)(*object)["test3"]["test2"].Get()<<std::endl;
+    std::cout<<"Value 4: "<<*(std::int64_t*)(*object)["test5"].Get()<<std::endl;
 
     std::cout<<((*type3Ptr2)["test5"] != *type2Ptr2)<<std::endl;
 }

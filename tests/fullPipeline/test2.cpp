@@ -6,12 +6,21 @@ int main()
 {
     std::string src = R"(
 fn main() -> int {
-    var fruitCounts: int[] = [1, 20, 30, 40];
-    fruitCounts[fruitCounts[0] + 1] = 15;
-    fruitCounts[fruitCounts[0]] = 35;
-    fruitCounts[2] = fruitCounts[2] * fruitCounts[1];
-    return fruitCounts[2];
+    var fruitCounts: int[][] = [[1, 2, 3], [10, 20, 30], [100, 200, 300], [1000, 2000, 3000]];
+    fruitCounts[fruitCounts[0][0] + 1][0] = 15;
+    fruitCounts[fruitCounts[0][0]][0] = 35;
+    fruitCounts[2][1] = fruitCounts[2][0] * fruitCounts[1][0];
+    return fruitCounts[2][1];
 })";
+
+//     src = R"(
+// fn main() -> int {
+//     var a: int = 15;
+//     var b: int = 35;
+//     var c: int = a * b;
+//     return c;
+// }
+// )";
 /*
     Xenoxy array syntax:
     [expr, expr, expr, ..., expr] - array declaration with set values
@@ -19,7 +28,7 @@ fn main() -> int {
     new type[expr]                - array declaration with given size
 */
 
-    constexpr int ITERATIONS = 100000;
+    constexpr int ITERATIONS = 10000;
 
     std::int64_t totalLoadTime = 0;
     std::int64_t totalRunTime = 0;

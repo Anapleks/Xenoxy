@@ -18,6 +18,9 @@ namespace Xenoxy {
             case TypeType::Composite:
                 os<<"TypeType::Composite";
                 break;
+            case TypeType::Array:
+                os<<"TypeType::Array";
+                break;
             default:
                 os<<"TypeType::Unknown";
                 break;
@@ -37,6 +40,7 @@ namespace Xenoxy {
         auto iter = this->types.find(fieldName);
         if(iter == this->types.end())
         {
+            std::cout<<"'"<<fieldName<<"'"<<std::endl;
             throw std::runtime_error("Invalid field");
         }
 
@@ -79,6 +83,10 @@ namespace Xenoxy {
         if(type->type == TypeType::None)
         {
             throw std::runtime_error("Invalid TypeType");
+        }
+        if(this->type != TypeType::Composite)
+        {
+            throw std::runtime_error("Attempting to add field to not Composite Type");
         }
 
         for(auto& p : type->offsets)
@@ -137,26 +145,79 @@ namespace Xenoxy {
             std::cout<<p.first<<' '<<p.second<<std::endl;
         }
     }
-    
-    ObjectInst::ObjectInst(TypeDef* type, ObjectFlags flags, std::int64_t count, bool owning)
-    : type(type), flags(flags), count(count)
+
+    TypeDef TypeDef::MakeArray(TypeDef* type)
     {
-        if(!owning) { return; }
-        if(count == -1)
+        TypeDef arrayDef(type->name + "[]", TypeType::Array, type->GetSize());
+        arrayDef.types.insert({"", type});
+        return arrayDef;
+    }
+
+    // ***************************
+    // Object Inst Implementations
+    // ***************************
+
+    ObjectInst::ObjectInst(TypeDef* type, ObjectFlags flags, std::int64_t count, bool owning)
+    : type(type), flags(flags), count(count), owning(owning)
+    {
+        if(!this->owning) { return; }
+        if(this->type->type != TypeType::Array)
         {
             data = malloc(this->type->GetSize());
         }
         else
         {
-            data = malloc(this->type->GetSize() * count);
+
+            data = malloc(sizeof(ObjectInst*) * count);
+            for(size_t i = 0; i < count; i++)
+            {
+                ((ObjectInst**)data)[i] = new ObjectInst(&((*type)[""]), flags, 0, owning);
+            }
+        }
+    }
+
+    ObjectInst::ObjectInst(const ObjectInst& other)
+    : type(other.type), flags(other.flags), count(other.count), owning(other.owning)
+    {
+        if(this->type->type == TypeType::None)
+        {
+            throw std::runtime_error("Copying from TypeType::None");
+        }
+
+        if(!owning)
+        {
+            this->data = other.data;
+            return;
+        }
+
+        if(this->type->type != TypeType::Array)
+        {
+            size_t sizeofOther = other.type->GetSize();
+            this->data = malloc(sizeofOther);
+            memcpy(data, other.data, other.type->GetSize());
+        }
+        else
+        {
+            this->data = malloc(sizeof(ObjectInst*) * count);
+            for(size_t i = 0; i < other.count; i++)
+            {
+                ((ObjectInst**)data)[i] = new ObjectInst(other.GetArrayIdx(i));
+            }
         }
     }
 
     ObjectInst::~ObjectInst()
     {
-        // in the future, once there are owning ObjectInstances, add recursive freeing!
         if(!owning) { return; }
-        free(data);
+        if(this->type->type == TypeType::Array)
+        {
+            for(size_t i = 0; i < this->count; i++)
+            {
+                delete ((ObjectInst**)this->data)[i];
+            }
+        }
+        free(this->data);
+        this->data = nullptr;
     }
 
     ObjectInst ObjectInst::operator[](const std::string& fieldName)
@@ -164,7 +225,7 @@ namespace Xenoxy {
         TypeDef* childType = &(*this->type)[fieldName];
         if(childType == nullptr) { throw std::runtime_error("Child type is null"); }
         std::int64_t offset = this->type->GetOffset(fieldName);
-        if(this->count == -1) {
+        if(this->type->type != TypeType::Array) {
             ObjectInst subInst(childType, this->flags, -1, false);
             subInst.data = (void*)((std::int64_t)this->data + offset);
             return subInst;
@@ -173,17 +234,20 @@ namespace Xenoxy {
         throw std::runtime_error("Arrays not to be subscripted with '.'");
     }
 
-    ObjectInst ObjectInst::operator[](const std::int64_t index) const
+    ObjectInst& ObjectInst::GetArrayIdx(const std::int64_t index) const
     {
-        if(this->count == -1)
+        if(this->type->type != TypeType::Array)
         {
             throw std::runtime_error("Non-array being indexed");
         }
+        if(index >= this->count || index < 0)
+        {
+            throw std::runtime_error("Accessing invalid index");
+        }
         
         std::int64_t offset = this->type->GetSize() * index;
-        ObjectInst subInst(this->type, this->flags, -1, false);
-        subInst.data = (void*)((std::int64_t)this->data + offset);
-        return subInst;
+        TypeDef TD = (*this->type)[""];
+        return *((ObjectInst**)this->data)[index];
     }
 
     void* ObjectInst::Get() const
@@ -202,51 +266,51 @@ namespace Xenoxy {
         return this->type;
     }
 
-    void ObjectInst::SetType(TypeDef* type)
-    {
-        this->type = type;
-        free(this->data);
-        this->data = malloc(this->type->GetSize());
-    }
+    // void ObjectInst::SetType(TypeDef* type)
+    // {
+    //     this->type = type;
+    //     free(this->data);
+    //     this->data = malloc(this->type->GetSize());
+    // }
 
-    ObjectInst ObjectInst::Cast(TypeDef* type)
-    {
-        ObjectInst ret = ObjectInst(type, ObjectFlags{false, false, false, false});
-        if(this->type->name == type->name)
-        {
-            ret = *this;
-        }
-        else if(this->type->name == integerTypeName && type->name == booleanTypeName)
-        {
-            *(bool*)ret.Get() = static_cast<bool>(*(std::int64_t*)this->Get());
-        }
-        else if(this->type->name == floatingPointTypeName && type->name == booleanTypeName)
-        {
-            *(bool*)ret.Get() = static_cast<bool>(*(double*)this->Get());
-        }
-        else if(this->type->name == booleanTypeName && type->name == integerTypeName)
-        {
-            *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(bool*)this->Get());
-        }
-        else if(this->type->name == floatingPointTypeName && type->name == integerTypeName)
-        {
-            *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(double*)this->Get());
-        }
-        else if(this->type->name == booleanTypeName && type->name == floatingPointTypeName)
-        {
-            *(double*)ret.Get() = static_cast<double>(*(bool*)this->Get());
-        }
-        else if(this->type->name == integerTypeName && type->name == floatingPointTypeName)
-        {
-            *(double*)ret.Get() = static_cast<double>(*(std::int64_t*)this->Get());
-        }
+    // ObjectInst ObjectInst::Cast(TypeDef* type)
+    // {
+    //     ObjectInst ret = ObjectInst(type, ObjectFlags{false, false, false, false});
+    //     if(this->type->name == type->name)
+    //     {
+    //         ret = *this;
+    //     }
+    //     else if(this->type->name == integerTypeName && type->name == booleanTypeName)
+    //     {
+    //         *(bool*)ret.Get() = static_cast<bool>(*(std::int64_t*)this->Get());
+    //     }
+    //     else if(this->type->name == floatingPointTypeName && type->name == booleanTypeName)
+    //     {
+    //         *(bool*)ret.Get() = static_cast<bool>(*(double*)this->Get());
+    //     }
+    //     else if(this->type->name == booleanTypeName && type->name == integerTypeName)
+    //     {
+    //         *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(bool*)this->Get());
+    //     }
+    //     else if(this->type->name == floatingPointTypeName && type->name == integerTypeName)
+    //     {
+    //         *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(double*)this->Get());
+    //     }
+    //     else if(this->type->name == booleanTypeName && type->name == floatingPointTypeName)
+    //     {
+    //         *(double*)ret.Get() = static_cast<double>(*(bool*)this->Get());
+    //     }
+    //     else if(this->type->name == integerTypeName && type->name == floatingPointTypeName)
+    //     {
+    //         *(double*)ret.Get() = static_cast<double>(*(std::int64_t*)this->Get());
+    //     }
 
-        return ret;
-    }
+    //     return ret;
+    // }
 
     ObjectInst ObjectInst::operator+(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator+ type mismatch");
         }
@@ -274,7 +338,7 @@ namespace Xenoxy {
     
     ObjectInst ObjectInst::operator-(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator- type mismatch");
         }
@@ -296,7 +360,7 @@ namespace Xenoxy {
     
     ObjectInst ObjectInst::operator*(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator* type mismatch");
         }
@@ -318,7 +382,7 @@ namespace Xenoxy {
     
     ObjectInst ObjectInst::operator/(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator/ type mismatch");
         }
@@ -340,7 +404,7 @@ namespace Xenoxy {
     
     ObjectInst ObjectInst::operator%(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator% type mismatch");
         }
@@ -369,7 +433,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator==(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator== type mismatch");
         }
@@ -397,7 +461,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator!=(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator== type mismatch");
         }
@@ -425,7 +489,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator>=(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator>= type mismatch");
         }
@@ -453,7 +517,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator<=(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator<= type mismatch");
         }
@@ -481,7 +545,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator>(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator> type mismatch");
         }
@@ -509,7 +573,7 @@ namespace Xenoxy {
 
     ObjectInst ObjectInst::operator<(ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(!(this->type->name == other.type->name))
         {
             throw std::runtime_error("operator< type mismatch");
         }
@@ -537,52 +601,63 @@ namespace Xenoxy {
 
     ObjectInst& ObjectInst::operator=(const ObjectInst& other)
     {
-        if(!this->TypeCheck(other.type->name))
+        if(&other == this) { return *this; }
+        if(other.type->name != this->type->name)
         {
-            throw std::runtime_error("Invalid assignment, type mismatch");
-        }
-        if((this->count == -1 && other.count != -1) || (this->count != -1 && other.count == -1))
-        {
-            throw std::runtime_error("Attempted to assign array to single instance or the other way around");
+            throw std::runtime_error("Type mismatch on assignment");
         }
 
-        if(this->count != other.count)
+        if(this->type->type == TypeType::Array)
         {
-            this->count = other.count;
-            free(this->data);
-            this->data = malloc(other.Size() * other.type->GetSize());
+            if(this->count == other.count)
+            {
+                ObjectInst** objArray = (ObjectInst**)this->data;
+                for(size_t i=0; i<other.count; i++)
+                {
+                    delete objArray[i];
+                    objArray[i] = new ObjectInst(other.GetArrayIdx(i)); 
+                }
+            }
+            else
+            {
+                ObjectInst** newObjArray = (ObjectInst**)malloc(other.count * sizeof(ObjectInst*));
+                for(size_t i=0; i<other.count; i++)
+                {
+                    newObjArray[i] = new ObjectInst(other.GetArrayIdx(i)); 
+                }
+
+                ObjectInst** currObjArray = (ObjectInst**)this->data;
+                std::int64_t oldCount = other.count;
+
+                for(size_t i=0; i<this->count; i++)
+                {
+                    delete currObjArray[i];
+                    currObjArray[i] = 0;
+                }
+                free(this->data);
+                this->data = (void*)newObjArray;
+                this->count = oldCount;
+            }
         }
-        memcpy(this->data, other.data, this->type->GetSize() * (this->count == -1 ? 1 : this->count));
+        else
+        {
+            memcpy(this->data, other.data, this->type->GetSize());
+        }
         return *this;
-    }
-
-    bool ObjectInst::TypeCheck(std::string typeName) const
-    {
-        return this->type->name == typeName;
     }
 
     std::ostream& operator<<(std::ostream& os, const ObjectInst& inst)
     {
-        std::cout<<inst.GetType()->name<<' ';
+        if(inst.GetType()->type == TypeType::None)
+        {
+            os<<"None";
+            return os;
+        }
+        os<<inst.GetType()->name<<' ';
 
         if(inst.GetType()->name == integerTypeName)
         {
-            if(inst.Size() != -1)
-            {
-                os<<"[";
-                bool printed = false;
-                for(std::int64_t i = 0; i < inst.Size(); i++)
-                {
-                    if(printed) { os<<", "; }
-                    os<<*(std::int64_t*)(inst[i].Get());
-                    printed=true;
-                }
-                os<<']';
-            }
-            else
-            {
-                os<<*(std::int64_t*)inst.Get();
-            }
+            os<<*(std::int64_t*)inst.Get();
         }
         else if(inst.GetType()->name == floatingPointTypeName)
         {
@@ -595,8 +670,25 @@ namespace Xenoxy {
         }
         else
         {
-
+            if(inst.GetType()->type == TypeType::Array)
+            {
+                os<<inst.Size();
+                os<<" {";
+                bool printed = false;
+                for(size_t i=0; i<inst.Size(); i++)
+                {
+                    if(printed) { os<<", "; }
+                    os<<inst.GetArrayIdx(i);
+                    printed = true;
+                }
+                os<<"}";
+            }
         }
         return os;
+    }
+
+    ObjectHolder::~ObjectHolder()
+    {
+        delete this->obj;
     }
 }

@@ -51,3 +51,11 @@ add_executable(nt_test1
 target_link_libraries(nt_test1 PRIVATE
     XENOXY
 )
+
+add_executable(nt_test2
+    newType/test2.cpp
+)
+
+target_link_libraries(nt_test2 PRIVATE
+    XENOXY
+)

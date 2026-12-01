@@ -3,7 +3,6 @@
 
 namespace Xenoxy {
     Function::~Function() {
-        delete this->scopeEAST;
         for(auto k : this->s_Functions) {
             delete k.second;
         }

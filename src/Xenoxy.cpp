@@ -17,14 +17,15 @@ namespace Xenoxy {
         StateManager* stateMgr;
         TypeManager* typeMgr;
         Interpreter* interpreter;
+        Parser* parser;
         public:
         static constexpr std::string_view Version = "0.1.0";
 
         void Load(std::string code)
         {
             std::vector<Token> tokens = Lexer::Tokenize(code);
-            Parser parser(tokens);
-            Node* programRoot = parser.Parse();
+            this->parser = new Parser(tokens);
+            Node* programRoot = parser->Parse();
 
             this->stateMgr = new StateManager();
             for(auto& nde : programRoot->subNodes)
@@ -57,14 +58,14 @@ namespace Xenoxy {
             this->interpreter->stateMgr = this->stateMgr;
             this->interpreter->typeMgr = this->typeMgr;
             return this->interpreter->Call(function);
-            // std::cout<<*this->stateMgr<<std::endl;
         }
 
         ~RuntimeImpl()
         {
+            delete this->interpreter;
             delete this->stateMgr;
             delete this->typeMgr;
-            delete this->interpreter;
+            delete this->parser;
         }
     };
 
