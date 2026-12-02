@@ -273,40 +273,40 @@ namespace Xenoxy {
     //     this->data = malloc(this->type->GetSize());
     // }
 
-    // ObjectInst ObjectInst::Cast(TypeDef* type)
-    // {
-    //     ObjectInst ret = ObjectInst(type, ObjectFlags{false, false, false, false});
-    //     if(this->type->name == type->name)
-    //     {
-    //         ret = *this;
-    //     }
-    //     else if(this->type->name == integerTypeName && type->name == booleanTypeName)
-    //     {
-    //         *(bool*)ret.Get() = static_cast<bool>(*(std::int64_t*)this->Get());
-    //     }
-    //     else if(this->type->name == floatingPointTypeName && type->name == booleanTypeName)
-    //     {
-    //         *(bool*)ret.Get() = static_cast<bool>(*(double*)this->Get());
-    //     }
-    //     else if(this->type->name == booleanTypeName && type->name == integerTypeName)
-    //     {
-    //         *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(bool*)this->Get());
-    //     }
-    //     else if(this->type->name == floatingPointTypeName && type->name == integerTypeName)
-    //     {
-    //         *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(double*)this->Get());
-    //     }
-    //     else if(this->type->name == booleanTypeName && type->name == floatingPointTypeName)
-    //     {
-    //         *(double*)ret.Get() = static_cast<double>(*(bool*)this->Get());
-    //     }
-    //     else if(this->type->name == integerTypeName && type->name == floatingPointTypeName)
-    //     {
-    //         *(double*)ret.Get() = static_cast<double>(*(std::int64_t*)this->Get());
-    //     }
+    ObjectInst ObjectInst::Cast(TypeDef* type)
+    {
+        ObjectInst ret = ObjectInst(type, ObjectFlags{false, false, false, false});
+        if(this->type->name == type->name)
+        {
+            ret = *this;
+        }
+        else if(this->type->name == integerTypeName && type->name == booleanTypeName)
+        {
+            *(bool*)ret.Get() = static_cast<bool>(*(std::int64_t*)this->Get());
+        }
+        else if(this->type->name == floatingPointTypeName && type->name == booleanTypeName)
+        {
+            *(bool*)ret.Get() = static_cast<bool>(*(double*)this->Get());
+        }
+        else if(this->type->name == booleanTypeName && type->name == integerTypeName)
+        {
+            *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(bool*)this->Get());
+        }
+        else if(this->type->name == floatingPointTypeName && type->name == integerTypeName)
+        {
+            *(std::int64_t*)ret.Get() = static_cast<std::int64_t>(*(double*)this->Get());
+        }
+        else if(this->type->name == booleanTypeName && type->name == floatingPointTypeName)
+        {
+            *(double*)ret.Get() = static_cast<double>(*(bool*)this->Get());
+        }
+        else if(this->type->name == integerTypeName && type->name == floatingPointTypeName)
+        {
+            *(double*)ret.Get() = static_cast<double>(*(std::int64_t*)this->Get());
+        }
 
-    //     return ret;
-    // }
+        return ret;
+    }
 
     ObjectInst ObjectInst::operator+(ObjectInst& other)
     {

@@ -26,7 +26,7 @@ fn main() -> int {
 })";
 
 
-    constexpr int ITERATIONS = 1;
+    constexpr int ITERATIONS = 10000;
 
     std::int64_t totalLoadTime = 0;
     std::int64_t totalRunTime = 0;

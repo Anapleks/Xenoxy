@@ -255,84 +255,84 @@ namespace Xenoxy
                 this->executionStack.pop();
                 this->AddResult(res, true);
             }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_EqTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] == this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_NeqTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] != this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_GeqTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] >= this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_LeqTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] <= this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_GtTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] > this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
-            // else if(rootNode->subNodes[idx]->type == NodeType::Expr_LtTest)
-            // {
-            //     if(this->ExecutionStackTest())
-            //     {
-            //         this->CreateExecutionRequest(2);
-            //         continue;
-            //     }
-            //     ObjectInst temp = this->executionStack.top().results[0] < this->executionStack.top().results[1];
-            //     ObjectInst res = temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName));
-            //     res.assignable = false;
-            //     this->executionStack.pop();
-            //     this->AddResult(res);
-            // }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_EqTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj == *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_NeqTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj != *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_GeqTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj >= *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_LeqTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj <= *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_GtTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj > *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_LtTest)
+            {
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(2);
+                    continue;
+                }
+                ObjectInst temp = *this->executionStack.top().results[0].obj < *this->executionStack.top().results[1].obj;
+                ObjectInst* res = new ObjectInst(temp.Cast(this->typeMgr->GetTypeDef(booleanTypeName)));
+                res->assignable = false;
+                this->executionStack.pop();
+                this->AddResult(res, true);
+            }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_Index)
             {
                 if(this->ExecutionStackTest())
@@ -365,7 +365,7 @@ namespace Xenoxy
                     returning = false;
                     this->nodeFrameStack.top().idx++;
                     this->executionStack.pop();
-                    this->AddResult(lastReturn, true);
+                    this->AddResult(new ObjectInst(*lastReturn), true);
                     continue;
                 }
 

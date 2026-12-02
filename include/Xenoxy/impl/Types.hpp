@@ -126,7 +126,7 @@ namespace Xenoxy {
         TypeDef* GetType() const;
         // void SetType(TypeDef* type);
 
-        // ObjectInst Cast(TypeDef* type);
+        ObjectInst Cast(TypeDef* type);
 
         ObjectInst operator+(ObjectInst& other);
         ObjectInst operator-(ObjectInst& other);
