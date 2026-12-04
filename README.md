@@ -51,6 +51,5 @@ fn main() -> int {
 More detailed syntax and documentation for Xenoxy can be found [here](docs/docsMain.md)
 
 ## Known Limitations
-- No access to returned value
 - Very limited embedding interface
-- Only one fuly supported type (signed 64-bit integer)
+- Limited number of fully supported types (signed 64 bit integer, 64 bit floating point)
