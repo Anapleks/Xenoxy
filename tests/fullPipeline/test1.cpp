@@ -46,6 +46,7 @@ fn main() -> int {
         totalRunTime += elapsedRun.count();
     }
 
+    std::cout<<"FP test1"<<std::endl;
     std::cout<<"Test over "<<ITERATIONS<<" iterations:"<<std::endl;
     std::cout<<"AVG Load: "<<totalLoadTime/double(ITERATIONS)<<" us"<<std::endl;
     std::cout<<"AVG Run: "<<totalRunTime/double(ITERATIONS)<<" us"<<std::endl;

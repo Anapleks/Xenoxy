@@ -31,18 +31,11 @@ fn fib(limit: int) -> int
 }
 
 fn main() -> int {
-    return fib(180);
+    return fib(45);
 }
 )";
-/*
-    var res: int[] = new int[idx + 1];
-    until(idx < 0)
-    {
-        res[idx] = fib(idx);
-        idx = idx - 1;
-    }
-*/
-    constexpr int ITERATIONS = 1;
+
+    constexpr int ITERATIONS = 10000;
 
     std::int64_t totalLoadTime = 0;
     std::int64_t totalRunTime = 0;
@@ -62,6 +55,7 @@ fn main() -> int {
         totalRunTime += elapsedRun.count();
     }
 
+    std::cout<<"FP test4"<<std::endl;
     std::cout<<"Test over "<<ITERATIONS<<" iterations:"<<std::endl;
     std::cout<<"AVG Load: "<<totalLoadTime/double(ITERATIONS)<<" us"<<std::endl;
     std::cout<<"AVG Run: "<<totalRunTime/double(ITERATIONS)<<" us"<<std::endl;

@@ -144,7 +144,6 @@ namespace Xenoxy
             delete res2;
             res2 = res;
         }
-
         this->executionStack.pop();
         this->AddResult(res2, true);
         return;
@@ -503,8 +502,22 @@ namespace Xenoxy
                         }
                         
                     }
-                    obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
-                    *obj->obj = *this->executionStack.top().results[i].obj;
+                    if(this->executionStack.top().results[i].obj->GetType()->name == VSTD->name)
+                    {
+                        if(this->executionStack.top().results[i].isTemp)
+                        {
+                            obj->obj = this->executionStack.top().results[i].obj;
+                            this->executionStack.top().results[i].isTemp=false;
+                        }
+                        else
+                        {
+                            obj->obj = new ObjectInst(*this->executionStack.top().results[i].obj);
+                        }
+                    }
+                    else
+                    {
+                        throw std::runtime_error("Argument type mismatch");
+                    }
                 }
 
                 this->executionStack.pop();
@@ -536,22 +549,39 @@ namespace Xenoxy
                     }
                     
                 }
-                obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
-                *obj->obj = *this->executionStack.top().results[0].obj;
-                this->executionStack.pop();
-            }
-            else if(rootNode->subNodes[idx]->type == NodeType::Stmt_Assignment)
-            {
-                if(this->ExecutionStackTest())
+                if(this->executionStack.top().results[0].isTemp)
                 {
-                    this->CreateExecutionRequest(1);
-                    continue;
+                    if(this->executionStack.top().results[0].obj->GetType()->name == VSTD->name)
+                    {
+                        obj->obj = this->executionStack.top().results[0].obj;
+                        this->executionStack.top().results[0].isTemp=false;
+                    }
+                    else
+                    {
+                        throw std::runtime_error("Argument type mismatch");
+                    }
                 }
-                ObjectRef OR = std::get<ObjectRef>(rootNode->subNodes[idx]->identifier);
-                ObjectHolder* obj = this->stateMgr->GetVariable(this->scopeStack.top().scopeID, OR);
-                *obj->obj = *this->executionStack.top().results[0].obj;
+                else
+                {
+                    obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
+                    *obj->obj = *this->executionStack.top().results[0].obj;
+                }
+                // obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
+                // *obj->obj = *this->executionStack.top().results[0].obj;
                 this->executionStack.pop();
             }
+            // else if(rootNode->subNodes[idx]->type == NodeType::Stmt_Assignment)
+            // {
+            //     if(this->ExecutionStackTest())
+            //     {
+            //         this->CreateExecutionRequest(1);
+            //         continue;
+            //     }
+            //     ObjectRef OR = std::get<ObjectRef>(rootNode->subNodes[idx]->identifier);
+            //     ObjectHolder* obj = this->stateMgr->GetVariable(this->scopeStack.top().scopeID, OR);
+            //     *obj->obj = *this->executionStack.top().results[0].obj;
+            //     this->executionStack.pop();
+            // }
             else if(rootNode->subNodes[idx]->type == NodeType::Stmt_If)
             {
                 if(this->ExecutionStackTest())
@@ -652,7 +682,15 @@ namespace Xenoxy
                 std::string returnType = this->scopeStack.top().function->signature.type;
                 // lastReturn.SetType(this->typeMgr->GetTypeDef(returnType));
                 delete lastReturn;
-                lastReturn = new ObjectInst(*this->executionStack.top().results[0].obj);
+                if(this->executionStack.top().results[0].isTemp)
+                {
+                    lastReturn = this->executionStack.top().results[0].obj;
+                    this->executionStack.top().results[0].isTemp = false;
+                }
+                else
+                {
+                    lastReturn = new ObjectInst(*this->executionStack.top().results[0].obj);
+                }
                 this->ForcePopStacks();
                 returning = true;
                 continue;

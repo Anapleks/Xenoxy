@@ -22,12 +22,12 @@ fn fib(limit: int) -> int[]
 }
 
 fn main() -> int {
-    return fib(180);
+    return fib(45);
 }
 )";
 
 
-    constexpr int ITERATIONS = 1;
+    constexpr int ITERATIONS = 10000;
 
     std::int64_t totalLoadTime = 0;
     std::int64_t totalRunTime = 0;
@@ -38,7 +38,7 @@ fn main() -> int {
         runtime.Load(src);
         auto loadEnd = std::chrono::steady_clock::now();
         Xenoxy::ObjectInst retVal = runtime.Run();
-        std::cout<<retVal<<std::endl;
+        // std::cout<<retVal<<std::endl;
         auto runEnd = std::chrono::steady_clock::now();
 
         auto elapsedRun = std::chrono::duration_cast<std::chrono::microseconds>(runEnd - loadEnd);
@@ -47,11 +47,8 @@ fn main() -> int {
         totalRunTime += elapsedRun.count();
     }
 
+    std::cout<<"FP test3"<<std::endl;
     std::cout<<"Test over "<<ITERATIONS<<" iterations:"<<std::endl;
     std::cout<<"AVG Load: "<<totalLoadTime/double(ITERATIONS)<<" us"<<std::endl;
     std::cout<<"AVG Run: "<<totalRunTime/double(ITERATIONS)<<" us"<<std::endl;
-    Xenoxy::Runtime runtime;
-    runtime.Load(src);
-    Xenoxy::ObjectInst res = runtime.Run();
-    std::cout<<res<<std::endl;
 }

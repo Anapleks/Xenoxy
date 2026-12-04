@@ -161,13 +161,13 @@ namespace Xenoxy {
     : type(type), flags(flags), count(count), owning(owning)
     {
         if(!this->owning) { return; }
+        // std::cout<<"cont"<<std::endl;
         if(this->type->type != TypeType::Array)
         {
             data = malloc(this->type->GetSize());
         }
         else
         {
-
             data = malloc(sizeof(ObjectInst*) * count);
             for(size_t i = 0; i < count; i++)
             {
@@ -190,6 +190,7 @@ namespace Xenoxy {
             return;
         }
 
+        // std::cout<<"copy"<<std::endl;
         if(this->type->type != TypeType::Array)
         {
             size_t sizeofOther = other.type->GetSize();
@@ -204,6 +205,12 @@ namespace Xenoxy {
                 ((ObjectInst**)data)[i] = new ObjectInst(other.GetArrayIdx(i));
             }
         }
+    }
+
+    ObjectInst::ObjectInst(ObjectInst&& other)
+    : type(other.type), flags(other.flags), count(other.count), owning(other.owning), data(other.data) {
+        // std::cout<<"move"<<std::endl;
+        other.owning = false;
     }
 
     ObjectInst::~ObjectInst()
@@ -606,6 +613,7 @@ namespace Xenoxy {
         if(&other == this) { return *this; }
         if(other.type->name != this->type->name)
         {
+            std::cout<<other.type->name<<' '<<this->type->name<<std::endl;
             throw std::runtime_error("Type mismatch on assignment");
         }
 
@@ -622,6 +630,7 @@ namespace Xenoxy {
             }
             else
             {
+                // std::cout<<"operator="<<std::endl;
                 ObjectInst** newObjArray = (ObjectInst**)malloc(other.count * sizeof(ObjectInst*));
                 for(size_t i=0; i<other.count; i++)
                 {

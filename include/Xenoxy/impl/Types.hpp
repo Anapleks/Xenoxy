@@ -106,6 +106,7 @@ namespace Xenoxy {
         bool assignable = true;
         ObjectInst() = delete;
         ObjectInst(const ObjectInst& other);
+        ObjectInst(ObjectInst&& other);
         ObjectInst(TypeDef* type, ObjectFlags flags, std::int64_t count=-1, bool owning = true);
         ~ObjectInst();
 
