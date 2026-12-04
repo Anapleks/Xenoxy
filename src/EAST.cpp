@@ -96,6 +96,9 @@ namespace Xenoxy
         case NodeType::Expr_Array:
             os<<"NodeType::Expr_Array";
             break;
+        case NodeType::Expr_NewArray:
+            os<<"NodeType::Expr_NewArray";
+            break;
         default:
             break;
         }

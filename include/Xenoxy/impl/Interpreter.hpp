@@ -64,6 +64,10 @@ namespace Xenoxy
         void ForcePopStacks();
         // creates an execution stack request and required node stack entry
         void CreateExecutionRequest(std::uint64_t resultCount, bool createSubscope=false);
+        // performs checks to correctly get/create array type, also does correct for primitive types
+        TypeDef* UseOrCreateTypeDef(VariableSignature VS);
+        // creates a list of list n times, where each list has sizes[n] length, n=0 for the topmost list
+        void CreateNDimMatrix(std::string primitiveType, std::vector<std::int64_t> sizes);
         public:
         StateManager* stateMgr=nullptr;
         TypeManager* typeMgr=nullptr;

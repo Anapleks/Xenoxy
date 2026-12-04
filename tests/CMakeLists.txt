@@ -43,6 +43,21 @@ add_executable(fp_test2
 target_link_libraries(fp_test2 PRIVATE
     XENOXY
 )
+add_executable(fp_test3
+    fullPipeline/test3.cpp
+)
+
+target_link_libraries(fp_test3 PRIVATE
+    XENOXY
+)
+
+add_executable(fp_test4
+    fullPipeline/test4.cpp
+)
+
+target_link_libraries(fp_test4 PRIVATE
+    XENOXY
+)
 
 add_executable(nt_test1
     newType/test1.cpp

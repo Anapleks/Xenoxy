@@ -176,8 +176,10 @@ namespace Xenoxy {
     {
         std::string name;
         std::string type;
+        std::string rawType;
         ObjectFlags flags;
         std::vector<VariableSignature> parameters;
+        bool isArray;
     };
 
     std::ostream& operator<<(std::ostream& os, const FunctionSignature& sig);

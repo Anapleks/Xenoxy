@@ -116,6 +116,9 @@ namespace Xenoxy {
         case TokenType::RSquare:
             os<<"TokenType::RSquare";
             break;
+        case TokenType::New:
+            os<<"TokenType::New";
+            break;
         default:
             os<<static_cast<std::int64_t>(value);
             break;
@@ -297,6 +300,7 @@ namespace Xenoxy {
                 if(concat == "fn") { tokens.push_back({TokenType::Fn, std::monostate()}); continue; }
                 if(concat == "var") { tokens.push_back({TokenType::Var, std::monostate()}); continue; }
                 if(concat == "if") { tokens.push_back({TokenType::If, std::monostate()}); continue; }
+                if(concat == "new") { tokens.push_back({TokenType::New, std::monostate()}); continue; }
                 if(concat == "unless") { tokens.push_back({TokenType::Unless, std::monostate()}); continue; }
                 if(concat == "while") { tokens.push_back({TokenType::While, std::monostate()}); continue; }
                 if(concat == "until") { tokens.push_back({TokenType::Until, std::monostate()}); continue; }

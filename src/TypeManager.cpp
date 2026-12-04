@@ -29,6 +29,8 @@ namespace Xenoxy
         auto iter = this->types.find(name);
         if(iter == this->types.end())
         {
+            std::cout<<"TypeManager"<<std::endl;
+            std::cout<<name<<std::endl;
             throw std::runtime_error("Invalid type name");
         }
 

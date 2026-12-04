@@ -65,6 +65,8 @@ namespace Xenoxy {
         Expr_Index,
         // monostate + subnodes [0] - index 0 of array, [1] - index 1 of array, ... [n] - index n of array
         Expr_Array,
+        // string->typename + subnodes [0] - leftmost size, [1] - next size, ... [n] - rightmost type
+        Expr_NewArray,
     };
 
     class Node {

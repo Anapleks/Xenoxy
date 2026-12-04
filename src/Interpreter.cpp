@@ -89,6 +89,67 @@ namespace Xenoxy
 
     }
 
+    TypeDef* Interpreter::UseOrCreateTypeDef(VariableSignature VS)
+    {
+        TypeDef* VSTD = this->typeMgr->GetTypeDef(VS.rawType);
+        if(VS.isArray)
+        {
+            while(VSTD->name != VS.type)
+            try
+            {
+                TypeDef arrType = TypeDef::MakeArray(VSTD);
+                this->typeMgr->AddTypeDef(arrType);
+                VSTD = this->typeMgr->GetTypeDef(arrType.name);
+            }
+            catch(const std::runtime_error& e)
+            {
+                VSTD = this->typeMgr->GetTypeDef(VSTD->name + "[]");
+            }
+        }
+        return VSTD;
+    }
+
+    void Interpreter::CreateNDimMatrix(std::string primitiveType, std::vector<std::int64_t> sizes)
+    {
+        TypeDef* TD = this->typeMgr->GetTypeDef(primitiveType);
+        std::vector<TypeDef*> neededTypedefs(sizes.size() + 1);
+        ObjectInst* res = nullptr;
+        ObjectInst* res2 = nullptr;
+        for(size_t i=0; i < sizes.size(); i++)
+        {
+            // generate all TypeDef's for all the layers
+            neededTypedefs[sizes.size() - i] = TD;
+            try
+            {
+                TypeDef arrType = TypeDef::MakeArray(TD);
+                this->typeMgr->AddTypeDef(arrType);
+                TD = this->typeMgr->GetTypeDef(arrType.name);
+            }
+            catch(const std::runtime_error& e)
+            {
+                TD = this->typeMgr->GetTypeDef(TD->name + "[]");
+            }
+        }
+        neededTypedefs[0] = TD;
+
+        res2 = new ObjectInst(neededTypedefs[sizes.size()], ObjectFlags{false, false, false, false});
+        for(std::int64_t i=sizes.size() - 1; i >= 0; i--)
+        {
+            res = new ObjectInst(neededTypedefs[i], ObjectFlags{false, false, false, false}, sizes[i]);
+
+            for(size_t j=0; j<sizes[i]; j++)
+            {
+                res->GetArrayIdx(j) = *res2;
+            }
+            delete res2;
+            res2 = res;
+        }
+
+        this->executionStack.pop();
+        this->AddResult(res2, true);
+        return;
+    }
+
     ObjectInst Interpreter::Call(std::string functionName)
     {
         // std::cout<<functionName<<std::endl;
@@ -103,7 +164,17 @@ namespace Xenoxy
         std::int64_t sid = this->stateMgr->CreateScope(ref);
         this->scopeStack.push(Scope{sid, rootFunc});
         this->nodeFrameStack.push(NodeFrame{rootFunc->scopeEAST, 0, -1ULL, true, false});
-        ObjectInst* lastReturn = this->typeMgr->CreateObjectOfType(rootFunc->signature.type, rootFunc->signature.flags);
+
+        TypeDef* rootType = this->UseOrCreateTypeDef(VariableSignature{
+            rootFunc->signature.name,
+            rootFunc->signature.type,
+            rootFunc->signature.rawType,
+            rootFunc->signature.flags,
+            rootFunc->signature.isArray
+        });
+        ObjectInst* lastReturn;
+        if(!rootFunc->signature.isArray) { lastReturn = this->typeMgr->CreateObjectOfType(rootFunc->signature.type, rootFunc->signature.flags); }
+        else { lastReturn = this->typeMgr->CreateArrayOfType(rootFunc->signature.type, rootFunc->signature.flags, 0); }
         bool returning = false;
 
         // execute until out of all possible scopes/statements/expression
@@ -137,7 +208,6 @@ namespace Xenoxy
                 );
                 *(std::int64_t*)inst->Get() = std::get<std::int64_t>(rootNode->subNodes[idx]->data);
                 inst->assignable = false;
-
                 this->AddResult(inst, true);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_FloatLiteral)
@@ -188,6 +258,25 @@ namespace Xenoxy
                 inst->assignable = false;
 
                 this->AddResult(inst, true);
+            }
+            else if(rootNode->subNodes[idx]->type == NodeType::Expr_NewArray)
+            {
+                // results contains the next n sizes of arrays
+                if(this->ExecutionStackTest())
+                {
+                    this->CreateExecutionRequest(rootNode->subNodes[idx]->subNodes.size());
+                    continue;
+                }
+
+                std::string primitiveTypeName = std::get<std::string>(rootNode->subNodes[idx]->data);
+                
+                std::vector<std::int64_t> sizes(this->executionStack.top().results.size());
+                for(size_t i=0; i<this->executionStack.top().results.size(); i++)
+                {
+                    sizes[i] = *(std::int64_t*)this->executionStack.top().results[i].obj->Get();
+                }
+
+                this->CreateNDimMatrix(primitiveTypeName, sizes);
             }
             else if(rootNode->subNodes[idx]->type == NodeType::Expr_ObjAccess)
             {
@@ -398,7 +487,23 @@ namespace Xenoxy
                 {
                     VariableSignature VS = calledFunction->signature.parameters[i];
                     ObjectHolder* obj = this->stateMgr->CreateVariable(SID, VS);
-                    obj->obj = new ObjectInst(this->typeMgr->GetTypeDef(VS.type), VS.flags);
+                    TypeDef* VSTD = this->typeMgr->GetTypeDef(VS.rawType);
+                    if(VS.isArray)
+                    {
+                        while(VSTD->name != VS.type)
+                        try
+                        {
+                            TypeDef arrType = TypeDef::MakeArray(VSTD);
+                            this->typeMgr->AddTypeDef(arrType);
+                            VSTD = this->typeMgr->GetTypeDef(arrType.name);
+                        }
+                        catch(const std::runtime_error& e)
+                        {
+                            VSTD = this->typeMgr->GetTypeDef(VSTD->name + "[]");
+                        }
+                        
+                    }
+                    obj->obj = new ObjectInst(VSTD, VS.flags, VSTD->type == TypeType::Array ? 0 : -1);
                     *obj->obj = *this->executionStack.top().results[i].obj;
                 }
 

@@ -41,7 +41,7 @@ namespace Xenoxy {
         Node* GenerateLHSNode(ParserRange pr, Token tokenL);
         Node* GenerateParentNode(Node* lhs, Token op, Node* rhs);
         Node* ParseArray(Node* arrayParent);
-        Node* ParsePrefixExpression(ParserRange pr, Node* lhs);
+        Node* ParsePrefixExpression(ParserRange pr);
         Node* ParsePostfixExpression(ParserRange pr, Node* lhs);
         Node* ParseExpression(ParserRange pr, float minBp=0.0);
         public:

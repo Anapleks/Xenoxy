@@ -242,6 +242,7 @@ namespace Xenoxy {
         }
         if(index >= this->count || index < 0)
         {
+            std::cout<<index<<' '<<this->count<<std::endl;
             throw std::runtime_error("Accessing invalid index");
         }
         
@@ -252,7 +253,7 @@ namespace Xenoxy {
 
     void* ObjectInst::Get() const
     {
-        if(this->type->type != TypeType::Primitive) { throw std::runtime_error("Trying to get not primitive type"); }
+        if(this->type->type != TypeType::Primitive) { std::cout<<this->type->name<<std::endl; throw std::runtime_error("Trying to get not primitive type"); }
         return this->data;
     }
 
@@ -333,7 +334,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() + *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator+ invalid type");
     }
     
     ObjectInst ObjectInst::operator-(ObjectInst& other)
@@ -355,7 +356,7 @@ namespace Xenoxy {
             *(double*)ret.Get() = *(double*)this->Get() - *(double*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator- invalid type");
     }
     
     ObjectInst ObjectInst::operator*(ObjectInst& other)
@@ -377,7 +378,8 @@ namespace Xenoxy {
             *(double*)ret.Get() = *(double*)this->Get() * *(double*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+
+        throw std::runtime_error("operator* Invalid type");
     }
     
     ObjectInst ObjectInst::operator/(ObjectInst& other)
@@ -399,7 +401,7 @@ namespace Xenoxy {
             *(double*)ret.Get() = *(double*)this->Get() / *(double*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator/ invalid type");
     }
     
     ObjectInst ObjectInst::operator%(ObjectInst& other)
@@ -456,7 +458,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() == *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator== invalid type");
     }
 
     ObjectInst ObjectInst::operator!=(ObjectInst& other)
@@ -484,7 +486,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() != *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator!= invalid type");
     }
 
     ObjectInst ObjectInst::operator>=(ObjectInst& other)
@@ -512,7 +514,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() >= *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator>= invalid type");
     }
 
     ObjectInst ObjectInst::operator<=(ObjectInst& other)
@@ -540,7 +542,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() <= *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator<= invalid type");
     }
 
     ObjectInst ObjectInst::operator>(ObjectInst& other)
@@ -596,7 +598,7 @@ namespace Xenoxy {
             *(bool*)ret.Get() = *(bool*)this->Get() < *(bool*)other.Get();
             return ret;
         }
-        throw std::runtime_error("Invalid type");
+        throw std::runtime_error("operator< invalid type");
     }
 
     ObjectInst& ObjectInst::operator=(const ObjectInst& other)

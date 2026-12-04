@@ -166,6 +166,8 @@ namespace Xenoxy {
         FS.name = std::get<std::string>(identifier.data);
         FS.parameters = argSignatures;
         FS.type = type.type;
+        FS.rawType = type.rawType;
+        FS.isArray = type.isArray;
         FS.flags = type.flags;
         return FS;
     }
@@ -184,6 +186,7 @@ namespace Xenoxy {
     {
         switch (c)
         {
+            case TokenType::New: return true;
             default: return false;
         }
     }
@@ -315,9 +318,33 @@ namespace Xenoxy {
         return arrayParent;
     }
 
-    Node* Parser::ParsePrefixExpression(ParserRange pr, Node* lhs)
+    Node* Parser::ParsePrefixExpression(ParserRange pr)
     {
-        
+        if(this->Peek().type == TokenType::New)
+        {
+            this->ExpectAndConsume(TokenType::New);
+            Token type = this->Peek();
+            this->ExpectAndConsume(TokenType::Identifier);
+            std::string typeName = std::get<std::string>(type.data);
+            if(this->Peek().type != TokenType::LSquare) { throw ParserError("Expected at least one dimension"); }
+
+            Node* res = new Node();
+            res->type = NodeType::Expr_NewArray;
+            res->data = typeName;
+            while(this->Peek().type == TokenType::LSquare)
+            {
+                std::vector<ParserRange> prs = this->findListRanges();
+                if(prs.size() != 1)
+                {
+                    throw ParserError("Invalid amount of arguments in new declaration");
+                }
+                this->ExpectAndConsume(TokenType::LSquare);
+                res->subNodes.push_back(this->ParseExpression(prs[0]));
+                this->ExpectAndConsume(TokenType::RSquare);
+            }
+            return res;
+        }
+        throw ParserError("How???::ParsePrefixExpression");
     }
 
     Node* Parser::ParsePostfixExpression(ParserRange pr, Node* lhs)
@@ -363,14 +390,15 @@ namespace Xenoxy {
             this->ExpectAndConsume(TokenType::RSquare);
             return parent;
         }
+        throw ParserError("How???::ParsePostfixExpression");
     }
 
     Node* Parser::ParseExpression(ParserRange pr, float minBp)
     {
         Token tokenL = this->Peek();
-        Node* lhs = this->GenerateLHSNode(pr, tokenL);
-        // if(this->IsPrefix(tokenL.type)) { this->ParsePrefixExpression(pr, lhs); }
-        this->Consume();
+        Node* lhs;
+        if(this->IsPrefix(tokenL.type)) { lhs = this->ParsePrefixExpression(pr); }
+        else { lhs = this->GenerateLHSNode(pr, tokenL); this->Consume(); }
         while(true)
         {
             if(!this->HasTokens() || this->m_tokenIdx >= pr.endIdx)

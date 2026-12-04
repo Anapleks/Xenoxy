@@ -5,12 +5,12 @@
 int main()
 {
     std::string src = R"(
-fn main() -> int {
+fn main() -> int[][] {
     var fruitCounts: int[][] = [[1, 2, 3], [10, 20, 30], [100, 200, 300], [1000, 2000, 3000]];
     fruitCounts[fruitCounts[0][0] + 1][0] = 15;
     fruitCounts[fruitCounts[0][0]][0] = 35;
     fruitCounts[2][1] = fruitCounts[2][0] * fruitCounts[1][0];
-    return fruitCounts[2][1];
+    return fruitCounts;
 })";
 
 //     src = R"(
@@ -28,7 +28,7 @@ fn main() -> int {
     new type[expr]                - array declaration with given size
 */
 
-    constexpr int ITERATIONS = 10000;
+    constexpr int ITERATIONS = 1;
 
     std::int64_t totalLoadTime = 0;
     std::int64_t totalRunTime = 0;
@@ -39,7 +39,7 @@ fn main() -> int {
         runtime.Load(src);
         auto loadEnd = std::chrono::steady_clock::now();
         Xenoxy::ObjectInst retVal = runtime.Run();
-        // std::cout<<*(std::int64_t*)retVal.Get()<<std::endl;
+        std::cout<<retVal<<std::endl;
         auto runEnd = std::chrono::steady_clock::now();
 
         auto elapsedRun = std::chrono::duration_cast<std::chrono::microseconds>(runEnd - loadEnd);
