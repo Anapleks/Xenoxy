@@ -3,9 +3,9 @@
 #include <vector>
 #include <variant>
 #include <cstdint>
+#include <string>
 
 #include "Xenoxy/impl/Types.hpp"
-#include <string>
 
 namespace Xenoxy {
     enum class NodeType {
@@ -59,6 +59,14 @@ namespace Xenoxy {
         Expr_GtTest,
         // monostate + subNodes [0] - lhs, [1] - rhs
         Expr_LtTest,
+        // monostate + subnodes [0] - lhs, [1] - rhs
+        Expr_Assign,
+        // monostate + subnodes [0] - objectBeingIndexed, [1] - index
+        Expr_Index,
+        // monostate + subnodes [0] - index 0 of array, [1] - index 1 of array, ... [n] - index n of array
+        Expr_Array,
+        // string->typename + subnodes [0] - leftmost size, [1] - next size, ... [n] - rightmost type
+        Expr_NewArray,
     };
 
     class Node {

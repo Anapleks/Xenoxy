@@ -12,8 +12,8 @@ namespace Xenoxy {
     //  null  fn   (        )       {       }       ->   var                =      +     -     ==   !=
         Null, Fn, LParen, RParen, LBrace, RBrace, Arrow, Var, Identifier, Equals, Plus, Minus, Eq, Neq, 
         IntLiteral, StringLiteral, FloatLiteral, Semi, Colon, If, Unless, Elif, Else, Return, Comma, Eof,
-    //     *       >=   <=          >  <           %    /
-        Asterisk, Geq, Leq, While, Gt, Lt, Until, Mod, Div
+    //     *       >=   <=          >  <           %    /      [        ]     new
+        Asterisk, Geq, Leq, While, Gt, Lt, Until, Mod, Div, LSquare, RSquare, New
     };
 
     std::ostream& operator<<(std::ostream& os, const TokenType& value);
